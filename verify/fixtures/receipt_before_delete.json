@@ -1,0 +1,15 @@
+{
+ "algorithm": "sha256",
+ "chain_version": 1,
+ "client_id": "acme_demo",
+ "entry_count": 5,
+ "genesis_hash": "764bf59f14d6449db4eebb375a0583feea56dd2913e582439061e85aac3408c1",
+ "head_hash": "ef467521dae43d89b817f27dea84f4938af0f74eb41f15d45d9969bfd7884e40",
+ "head_seq": 5,
+ "issued_at": "2026-11-20T10:30:00+00:00",
+ "receipt_hash": "7d5fe6ef0a9ca8d81fe04e341a8857689d8e1bcd874e5b184784412e222c12f9",
+ "receipt_version": 1,
+ "signatures": [],
+ "signing": "none",
+ "type": "logicmem.tenant_chain.receipt"
+}

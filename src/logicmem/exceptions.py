@@ -1,8 +1,11 @@
 """
-LogicMem Exceptions
-==================
-Custom exception hierarchy for the LogicMem SDK.
+LogicMem exceptions
+===================
+
+Every error the SDK raises is a subclass of :class:`LogicMemError`.
 """
+
+from __future__ import annotations
 
 
 class LogicMemError(Exception):
@@ -15,36 +18,34 @@ class LogicMemError(Exception):
 
 
 class AuthenticationError(LogicMemError):
-    """Raised when the API key is invalid or missing."""
+    """The API key is missing, invalid or revoked (HTTP 401)."""
 
-    pass
+
+class PermissionDeniedError(LogicMemError):
+    """The key is valid but may not do this (HTTP 403).
+
+    Two common causes: the request sent a ``client_id`` that is not the
+    workspace the key belongs to (leave ``client_id`` out; the server uses
+    the key's own workspace), or the endpoint is not available to this key.
+    """
 
 
 class MemoryNotFoundError(LogicMemError):
-    """Raised when a requested memory entry does not exist."""
-
-    pass
+    """The requested resource does not exist (HTTP 404)."""
 
 
 class RateLimitError(LogicMemError):
-    """Raised when the API rate limit has been exceeded."""
-
-    pass
+    """Too many requests (HTTP 429). Wait and retry."""
 
 
 class ServerError(LogicMemError):
-    """Raised when the LogicMem server returns a 5xx error."""
-
-    pass
+    """The LogicMem server returned a 5xx error."""
 
 
 class ValidationError(LogicMemError):
-    """Raised when request parameters fail validation."""
-
-    pass
+    """The request was rejected as invalid (HTTP 400 or 422), or the SDK
+    was called with bad arguments."""
 
 
 class NetworkError(LogicMemError):
-    """Raised when a network-level error occurs (timeout, DNS, etc.)."""
-
-    pass
+    """A network-level failure: timeout, DNS, refused connection."""

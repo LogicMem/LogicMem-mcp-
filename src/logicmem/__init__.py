@@ -1,48 +1,51 @@
 """
-LogicMem — prove what your AI did
-=================================
+LogicMem: prove what your AI agents did
+=======================================
 
-Python SDK and MCP connector for LogicMem: tamper-evident, hash-chained
-records of what your AI agents did, plus memory, A2A sharing and reasoning.
+Python SDK for LogicMem. Every write your agents make through LogicMem
+lands on a hash-chained, tamper-evident record for your workspace, and
+your agents can share notes with each other in real time.
 
-Usage:
+    import os
     from logicmem import LogicMem
 
-    memory = LogicMem(api_key="your-api-key")
-    memory.log("User prefers Telegram for urgent messages", category="preference")
-    results = memory.recall("user communication preferences")
+    memory = LogicMem(api_key=os.environ["LOGICMEM_API_KEY"])
+    memory.log("Deploy freeze starts Friday.", category="task", importance=8)
+    print(memory.recall("deploy freeze"))
+    print(memory.verify_audit_chain())
 
-What the SDK covers:
-    - log, recall, session, reason, health, the audit chain and A2A sharing
-      go to the LogicMem REST API (https://api.logicmem.io).
-    - verify(), reflect() and intelligence() always raise
-      NotImplementedError: those run only as logicframe_verify,
-      logicframe_reflect and logicframe_intelligence tools on the hosted
-      MCP server at https://mcp.logicmem.io/mcp.
-
-API keys (lm_...) are issued to pilot teams: https://logicmem.io/design-partner/
+Get a key: create a free account at https://logicmem.io/signup and copy
+the key from your dashboard, or request a pilot at
+https://logicmem.io/design-partner/.
 """
 
+from logicmem.a2a import A2AClient
+from logicmem.audit import AuditChain
 from logicmem.client import LogicMem
 from logicmem.exceptions import (
-    LogicMemError,
     AuthenticationError,
+    LogicMemError,
     MemoryNotFoundError,
+    NetworkError,
+    PermissionDeniedError,
     RateLimitError,
     ServerError,
     ValidationError,
-    NetworkError,
 )
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 __all__ = [
     "LogicMem",
+    "A2AClient",
+    "AuditChain",
     "LogicMemError",
     "AuthenticationError",
+    "PermissionDeniedError",
     "MemoryNotFoundError",
     "RateLimitError",
     "ServerError",
     "ValidationError",
     "NetworkError",
+    "__version__",
 ]

@@ -1,316 +1,152 @@
-# LogicMem: prove what your AI did
+# LogicMem: prove what your AI agents did
 
-Tamper-evident, hash-chained records of what your AI agents did and relied on, so you can show an auditor whether anything was changed. This is the open-source SDK and MCP connector. Records are kept and verified on the LogicMem server, in our cloud.
+Six months from now, someone asks what your AI agent did and what it relied on. A risk team, an auditor, a customer who disputes a decision. Ordinary logs can be edited, and you can't show they weren't.
 
-> Observability tells you what broke. LogicMem shows what happened.
+Meanwhile you're the go-between. You paste one agent's output into chat so the next agent can use it, and when a handoff goes wrong you rebuild it from history.
+
+LogicMem fixes both. What your agents store, search and share through LogicMem lands on a hash-chained, tamper-evident record for your workspace that you can re-check at any time. The same connection lets your agents share notes with each other in real time.
+
+This repo is the open-source client kit: a Python SDK and a local MCP bridge. The LogicMem service runs in our cloud and is not in this repo.
 
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-blue)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
-[![MCP Compatible](https://img.shields.io/badge/MCP-Compatible-blueviolet)](https://modelcontextprotocol.io)
+[![MCP](https://img.shields.io/badge/MCP-streamable%20HTTP-blueviolet)](https://modelcontextprotocol.io)
 
----
+## What you get
 
-## The problem
+- **A record you can check.** Each entry carries the hash of the one before it. Change or reorder an entry and the next check fails at that spot.
+- **Agents that hand off without you.** One agent shares a note. Agents with an open listening connection hear about it as it happens; the rest catch up the next time they check in.
+- **One record across vendors.** Any agent that speaks MCP can connect with the same workspace key, so their writes land on the same chain.
 
-Six months from now, an auditor asks what your AI agent did and what it relied on. Ordinary logs can be edited, and nobody can prove they weren't.
+What a check does not do: it doesn't prove a note was true or complete, and on its own it doesn't show that the newest entries were removed. Save the `head_hash` from a check somewhere outside LogicMem; a later check that no longer reaches it shows entries went missing. LogicMem is a building block for your records, not a compliance certificate, and nothing here is legal advice.
 
-## What LogicMem gives you
+## Get a key
 
-A tamper-evident, hash-chained record of your agents' key memory operations, so you can show whether anything was changed. Shared memory across vendors comes with it.
+Create a free account at **[logicmem.io/signup](https://logicmem.io/signup)**, confirm your email, and copy your API key from the dashboard. Keys start with `lm_`. Treat yours like a password and keep it out of git.
 
----
+Running a team pilot? [Request a pilot](https://logicmem.io/design-partner/). Pilot pricing is on request.
 
-## What is in this repo
+## Connect an agent (no install needed)
 
-- **Python SDK** (`logicmem`, MIT licensed): a client for the LogicMem REST API at `https://api.logicmem.io`.
-- **Local MCP server** (`logicmem-server`): a stdio bridge that serves `logicmem_*` tools to MCP clients.
-- **Docs** for the hosted MCP server at `https://mcp.logicmem.io/mcp`, which serves `logicframe_*` tools.
+Point any MCP client that supports remote servers at the hosted endpoint:
 
-The LogicMem server itself (storage, reasoning engine, audit chain) is not in this repo; it runs in LogicMem's cloud.
+- URL: `https://mcp.logicmem.io/mcp` (streamable HTTP)
+- Header: `Authorization: Bearer lm_YOUR_API_KEY`
 
-**Access:** API keys are issued to pilot teams. Pilots run 30 days, from $500/mo: [logicmem.io/design-partner](https://logicmem.io/design-partner/).
+Many clients take a JSON config like this one. Check your client's docs for where it goes and the exact key names:
 
----
+```json
+{
+  "mcpServers": {
+    "logicmem": {
+      "url": "https://mcp.logicmem.io/mcp",
+      "headers": { "Authorization": "Bearer lm_YOUR_API_KEY" }
+    }
+  }
+}
+```
 
-## Install
+Every request needs the key, including `initialize` and `tools/list`. Without one the server answers HTTP 401.
 
-Use a virtual environment (works on macOS, Linux and Windows):
+Then try a handoff with two agents on the same workspace:
+
+1. In agent A: "Use `logicframe_memory_share` to tell my other agents the deploy freeze starts Friday."
+2. In agent B: "Use `logicframe_memory_sync_check` with an empty client_id to see what my other agents shared." (Today that tool still asks for a `client_id`; an empty one means your key's workspace.)
+3. In either one: "Run `logicframe_audit_verify`." You should see `"chain_valid": true`.
+
+### Hosted tools
+
+These are the tools a standard key sees (checked Dec 4, 2026). Run `tools/list` for the current set and full schemas.
+
+| Tool | What it does |
+|------|--------------|
+| `logicframe_memory_log` | Store a memory (goes on the audit record) |
+| `logicframe_memory_recall` | Search memories in plain language |
+| `logicframe_memory_share` | Share a note with your other agents |
+| `logicframe_memory_sync_check` | Catch up on shares from your other agents |
+| `logicframe_memory_supersede` | Mark older facts as replaced by a newer one |
+| `logicframe_memory_contradiction_candidates` | Find stored memories a new fact may contradict (changes nothing) |
+| `logicframe_action_log` | Record an action your agent took (a tool call, handoff or decision) |
+| `logicframe_audit_verify` | Re-check the hash chain |
+| `logicframe_audit_export` | Export the audit chain, or just a head-hash receipt |
+| `logicframe_data_delete_request` | Delete memories by `entry_id` |
+| `logicframe_health` | Check the connection |
+
+Pass a stable `agent_id` (the same name every time) so the record shows which agent did what.
+
+## Python SDK
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-
-# SDK only
 pip install git+https://github.com/LogicMem/LogicMem-mcp-.git
-
-# SDK + local MCP server (logicmem-server)
-pip install "logicmem[cli] @ git+https://github.com/LogicMem/LogicMem-mcp-.git"
+export LOGICMEM_API_KEY="lm_YOUR_API_KEY"
 ```
 
-> Install from GitHub as shown. The `logicmem` package on PyPI is an older 0.1.1 build with out-of-date links.
-
----
-
-## Quick start
-
-### 1. Get an API key
-
-Keys start with `lm_`. They are issued to pilot teams while self-serve sign-up is being rebuilt: request one at **[logicmem.io/design-partner](https://logicmem.io/design-partner/)**. Treat the key like a password.
-
-Requests over your rate limit return HTTP 429 (`RateLimitError` in the SDK).
-
-### 2. Use the Python SDK
+Install from GitHub as shown. The `logicmem` package on PyPI is an older 0.1.1 build that doesn't match the current service.
 
 ```python
 import os
-from logicmem import LogicMem
+from logicmem import LogicMem, A2AClient, AuditChain
 
 memory = LogicMem(api_key=os.environ["LOGICMEM_API_KEY"])
 
-# Store a memory
-memory.log(
-    text="User prefers urgent messages via Telegram, not email.",
-    category="preference",
-    importance=8,
-)
+# Store and search
+memory.log(text="The deploy freeze starts Friday.", category="task", importance=8, agent_id="planner")
+for hit in memory.recall(query="deploy freeze"):
+    print(hit["text"])
 
-# Search memories
-results = memory.recall(query="user communication preferences")
-for r in results:
-    print(r.get("text"))
+# Re-check the audit record
+check = AuditChain(memory).verify()
+print(check["chain_valid"], check["head_hash"])
 
-# Session briefing (a context summary from the server)
-brief = memory.session(client_id="default")
-print(brief)
+# Hand off between two agents on the same workspace
+researcher = A2AClient(api_key=os.environ["LOGICMEM_API_KEY"], agent_id="researcher")
+researcher.share(text="Q3 report is due Friday. Cost breakdown first.", category="task", importance=9)
+
+executor = A2AClient(api_key=os.environ["LOGICMEM_API_KEY"], agent_id="executor")
+for note in executor.sync():
+    print(note["agent_id"], "shared:", note["text"])
 ```
 
-### 3. Reasoning engine
+You don't need a `client_id`. The server uses your key's workspace. If you send a different one, the server answers 403 and the SDK raises `PermissionDeniedError`.
 
-```python
-answer = memory.reason(
-    question="Should we prioritize the mobile app or web dashboard first?",
-    context="User is a solo founder with limited engineering bandwidth.",
-    mode="deep",  # fast / deep / exhaustive
-)
-print(answer.get("answer"))
-print(answer.get("confidence"))
-```
+Errors are subclasses of `LogicMemError`: `AuthenticationError` (401), `PermissionDeniedError` (403), `MemoryNotFoundError` (404), `RateLimitError` (429), `ValidationError` (400 or 422), `ServerError` (5xx) and `NetworkError`.
 
-`verify()`, `reflect()` and `intelligence()` exist on the client but always raise `NotImplementedError`: those features run only as MCP tools (`logicframe_verify`, `logicframe_reflect`, `logicframe_intelligence`) on the hosted server. Call them from an MCP client (see below).
+## Local stdio bridge
 
-### 4. Agent-to-agent (A2A) memory sharing
-
-```python
-import os
-from logicmem.a2a import A2AClient
-
-a2a = A2AClient(api_key=os.environ["LOGICMEM_API_KEY"], agent_id="agent-researcher")
-
-# Register this agent
-a2a.register(name="Researcher Agent", agent_type="agent", client_id="team-alpha")
-
-# Share context with another agent
-a2a.share_memory(
-    target_agent_id="agent-executor",
-    memory={"text": "User needs Q3 report by Friday. High priority."},
-    category="task",
-    importance=9,
-    client_id="team-alpha",
-)
-
-# In the other agent: fetch memories shared by other agents
-executor = A2AClient(api_key=os.environ["LOGICMEM_API_KEY"], agent_id="agent-executor")
-for entry in executor.sync(client_id="team-alpha"):
-    print(entry.get("text"))
-```
-
-### 5. Verify the audit chain
-
-```python
-from logicmem.audit import AuditChain
-
-audit = AuditChain(memory)  # pass a LogicMem client
-
-# Ask the server to re-check the hash chain
-print(audit.verify())
-
-# Log a correction (stored on the server and queued for its training pipeline)
-audit.log_correction(
-    original="The user prefers email for urgent messages.",
-    corrected="The user prefers Telegram for urgent messages, not email.",
-    reason="User explicitly stated Telegram in a call.",
-)
-print(audit.dpo_stats())
-```
-
----
-
-## Architecture
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                      Your AI Agent                           │
-│              (Claude, GPT, any MCP client)                   │
-└──────────────────────────────────────────────────────────────┘
-          │ MCP (hosted or local stdio)        │ Python SDK
-          ▼                                    ▼
-┌───────────────────────────┐      ┌───────────────────────────┐
-│ Hosted MCP server         │      │ REST API                  │
-│ mcp.logicmem.io/mcp       │      │ api.logicmem.io           │
-│ logicframe_* tools        │      │ (also used by             │
-│                           │      │  logicmem-server)         │
-└───────────────────────────┘      └───────────────────────────┘
-          └──────────────► LogicMem server ◄──────────┘
-                 memory · reasoning · A2A · audit chain
-```
-
----
-
-## Connect an MCP client
-
-### Option A: hosted MCP server URL
-
-Add LogicMem as a **streamable-http** MCP server. Example for OpenClaw (`~/.openclaw/openclaw.json`):
+Some MCP clients can only start a local command. For those, install the kit and use `logicmem-server`. It forwards your client's MCP messages to the hosted server, so your agent sees the same tools.
 
 ```json
 {
-  "mcp": {
-    "servers": {
-      "logicmem": {
-        "transport": "streamable-http",
-        "url": "https://mcp.logicmem.io/mcp",
-        "headers": {
-          "Authorization": "Bearer lm_YOUR_API_KEY"
-        }
-      }
+  "mcpServers": {
+    "logicmem": {
+      "command": "logicmem-server",
+      "env": { "LOGICMEM_API_KEY": "lm_YOUR_API_KEY" }
     }
   }
 }
 ```
 
-Other clients (Claude Code, Cursor and similar) use the same URL and header in their own MCP settings.
+If your client can't find the command, use the full path from `which logicmem-server`, or `"command": "python3", "args": ["-m", "logicmem.cli"]`. The bridge passes along your client's requests only, so live share notifications need a direct connection; through the bridge, use `logicframe_memory_sync_check` to catch up.
 
-### Option B: local stdio server
+## Docs
 
-If your client works better with a local command, install the CLI extra:
-
-```bash
-pip install "logicmem[cli] @ git+https://github.com/LogicMem/LogicMem-mcp-.git"
-logicmem-server --help
-```
-
-Then point your client at the `logicmem-server` command:
-
-```json
-{
-  "mcp": {
-    "servers": {
-      "logicmem": {
-        "command": "logicmem-server",
-        "env": {
-          "LOGICMEM_API_KEY": "lm_YOUR_API_KEY",
-          "LOGICMEM_CLIENT_ID": "your-client-id"
-        }
-      }
-    }
-  }
-}
-```
-
-### Check your setup
-
-```bash
-openclaw mcp list   # LogicMem should be listed
-```
-
-Then ask your agent to store a note with `logicframe_memory_log` (hosted) or `logicmem_memory_log` (local) and recall it.
-
-### Environment variables (for `logicmem-server`)
-
-The Python SDK does not read these; pass `api_key` and `base_url` to `LogicMem(...)` instead.
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `LOGICMEM_API_KEY` | — | Your API key (`lm_...`), issued to [pilot teams](https://logicmem.io/design-partner/) |
-| `LOGICMEM_SERVER_URL` | `https://api.logicmem.io` | Override the LogicMem REST API URL |
-| `LOGICMEM_CLIENT_ID` | `default` | Default client_id for memory operations |
-| `LOGICMEM_TIMEOUT` | `30` | HTTP request timeout in seconds |
-
----
-
-## MCP reference
-
-**Hosted MCP endpoint:** `https://mcp.logicmem.io/mcp` (JSON-RPC over HTTPS POST)
-**REST API base URL:** `https://api.logicmem.io`
-
-**Authentication:** `Authorization: Bearer <api_key>`. `initialize` and `tools/list` are public; `tools/call` requires a key.
-
-> **Tool name prefix:** the hosted server serves `logicframe_*` tool names
-> (e.g. `logicframe_memory_log`, `logicframe_memory_recall`). The local pip
-> server (`logicmem-server`) serves `logicmem_*` tool names. Both use the same backend.
-
-### Commonly used hosted tools
-
-The hosted server lists many more tools; run `tools/list` to see them all.
-
-| Tool | Description |
-|------|-------------|
-| `logicframe_memory_log` | Store a new memory with category, importance, tags |
-| `logicframe_memory_recall` | Search memories with natural language |
-| `logicframe_memory_context` | Get context about a client, project, or person |
-| `logicframe_reason` | Multi-step reasoning that consults memory |
-| `logicframe_verify` | Check a claim against stored memories |
-| `logicframe_reflect` | Critique a draft answer against memory |
-| `logicframe_intelligence` | Look for patterns and overdue items |
-| `logicframe_audit_verify` | Verify integrity of the audit chain |
-| `logicframe_correction_log` | Log a correction (queued for DPO training) |
-| `logicframe_conversations_store` | Store conversation state for auto-resume |
-| `logicframe_conversations_resume` | Retrieve stored conversation state |
-
-See [MCP-PROTOCOL.md](docs/MCP-PROTOCOL.md) for details.
-
----
-
-## Security
-
-- **In transit:** HTTPS (the hosted endpoints negotiate TLS 1.3)
-- **Audit:** key memory operations made through the API and MCP connector (for example log, recall and correct) are logged to a tamper-evident, hash-linked chain that you can re-check with `logicframe_audit_verify` or `AuditChain.verify()`. Not every endpoint writes an audit entry yet.
-- **API keys:** sent as a Bearer token; keep them out of code and git
-
-See [SECURITY.md](docs/SECURITY.md).
-
----
-
-## Documentation
-
-| Doc | What you need |
-|-----|--------------|
-| **[Start here](docs/QUICKSTART.md)** | Install + first script |
-| **[MCP protocol](docs/MCP-PROTOCOL.md)** | Hosted MCP server reference |
-| **[A2A sharing](docs/A2A-PROTOCOL.md)** | Agent-to-agent memory |
-| **[Security](docs/SECURITY.md)** | Transport, auth, audit chain |
-| **[Code examples](docs/EXAMPLES.md)** | All examples in one place |
-| **[Embedding fallback](docs/EMBEDDING-FALLBACK.md)** | How the server handles embedding-provider outages |
-| **[Doc index](docs/INDEX.md)** | Everything else |
+- [Quickstart](docs/QUICKSTART.md): key, first agent, first check, in a few minutes
+- [MCP reference](docs/MCP-PROTOCOL.md): endpoint, auth, tools
+- [Agent-to-agent sharing](docs/A2A-PROTOCOL.md): shares, catch-up, what goes on the record
+- [Security](docs/SECURITY.md): what is protected and what isn't
+- [Examples](docs/EXAMPLES.md)
+- [Offline verifier](verify/README.md): check a saved export against your receipts without trusting our server
 
 ## Links
 
-- 🌐 [logicmem.io](https://logicmem.io) — Product
-- 🚀 [Quickstart](https://logicmem.io/quickstart/) — Connect your agents and verify the audit chain
-- 🧪 [Pilots](https://logicmem.io/design-partner/) — 30-day pilots from $500/mo
-- 📜 [EU AI Act Article 12](https://logicmem.io/eu-ai-act-article-12/) — LogicMem is designed to support record-keeping such as EU AI Act Article 12 (not legal advice)
-- 📧 [support@logicmem.io](mailto:support@logicmem.io)
+- [logicmem.io](https://logicmem.io)
+- [Try the record check in your browser](https://logicmem-sandbox.pages.dev) (sample data, runs locally)
+- [EU AI Act Article 12 in plain English](https://logicmem.io/eu-ai-act-article-12/)
+- Questions: [info@logicframe.io](mailto:info@logicframe.io)
+- Security reports: see [SECURITY.md](SECURITY.md)
 
----
+## Contributing and license
 
-## Contributing
-
-Contributions welcome. Please see [CONTRIBUTING.md](CONTRIBUTING.md). We especially welcome MCP client examples, framework integrations (LangChain, CrewAI, etc.), A2A extensions, and SDKs in other languages.
-
-## Changelog
-
-See [CHANGELOG.md](CHANGELOG.md).
-
-## License
-
-MIT License. See [LICENSE](LICENSE).
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md). MIT licensed, see [LICENSE](LICENSE).

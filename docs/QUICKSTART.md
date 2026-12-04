@@ -1,116 +1,73 @@
-# ⚡ LogicMem Quickstart — your first tamper-evident record
+# Quickstart: your first tamper-evident record
 
-> **Goal:** a Python script that stores memories, searches them, and uses the
-> reasoning engine, then an MCP client connected to LogicMem.
+Goal: connect an agent, store a note, hand it to a second agent, and re-check the record. About five minutes.
 
-## Prerequisites
+## 1. Get a key
 
-- Python 3.11 or later
-- A LogicMem API key (`lm_...`). Keys are issued to pilot teams while self-serve sign-up is being rebuilt: [request a pilot](https://logicmem.io/design-partner/).
+Create a free account at [logicmem.io/signup](https://logicmem.io/signup), confirm your email, and copy the key from your dashboard. It starts with `lm_`. Keep it out of git.
 
-## Step 1 — Install
+## 2. Pick a path
+
+**A. No code: connect your MCP client.** Add a remote (streamable HTTP) MCP server with URL `https://mcp.logicmem.io/mcp` and header `Authorization: Bearer lm_YOUR_API_KEY`. See the [README](../README.md#connect-an-agent-no-install-needed) for a config example and the handoff test.
+
+**B. Python.** Needs Python 3.11 or later.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
-pip install "logicmem[cli] @ git+https://github.com/LogicMem/LogicMem-mcp-.git"
+pip install git+https://github.com/LogicMem/LogicMem-mcp-.git
+export LOGICMEM_API_KEY="lm_YOUR_API_KEY"
 ```
 
-> Install from GitHub as shown. The `logicmem` package on PyPI is an older 0.1.1 build.
-
-## Step 2 — Set your API key
-
-```bash
-export LOGICMEM_API_KEY="lm_your_api_key_here"
-```
-
-The script below reads the key from this environment variable. Never commit the key to git.
-
-## Step 3 — Your first script
-
-Create `quickstart.py`:
+Save this as `quickstart.py`:
 
 ```python
 import os
-from logicmem import LogicMem
+from logicmem import LogicMem, A2AClient, AuditChain
 
-memory = LogicMem(api_key=os.environ["LOGICMEM_API_KEY"])
-CLIENT = "quickstart-demo"
+key = os.environ["LOGICMEM_API_KEY"]
+memory = LogicMem(api_key=key)
 
-# ── Store a preference ──────────────────────────────────────
-memory.log(
-    text="The user prefers urgent messages via Telegram, not email.",
-    category="preference",
-    importance=8,
-    client_id=CLIENT,
-)
-print("✅ Memory stored")
-
-# ── Store a task ────────────────────────────────────────────
-memory.log(
-    text="Review Q3 proposal by Friday. "
-         "Priority: cost breakdown first, then timeline.",
+# 1. Store a note. It goes on your workspace's audit record.
+saved = memory.log(
+    text="Handoff test: the deploy freeze starts Friday.",
     category="task",
-    importance=9,
-    client_id=CLIENT,
+    importance=8,
+    agent_id="planner",
 )
-print("✅ Task stored")
+print("Stored entry", saved["entry_id"])
 
-# ── Search memories ─────────────────────────────────────────
-results = memory.recall(
-    query="user communication preferences",
-    limit=3,
-    client_id=CLIENT,
+# 2. Find it again.
+for hit in memory.recall(query="deploy freeze", limit=3):
+    print("Found:", hit["text"])
+
+# 3. Hand a note from one agent to another.
+A2AClient(api_key=key, agent_id="researcher").share(
+    text="Handoff test: the Q3 report is due Friday.", category="task"
 )
-print(f"\n🔍 Found {len(results)} memories:")
-for r in results:
-    print(f"  [{r.get('category', '?')}] {str(r.get('text', ''))[:80]}")
+for note in A2AClient(api_key=key, agent_id="executor").sync():
+    print(note["agent_id"], "shared:", note["text"])
 
-# ── Session briefing ────────────────────────────────────────
-brief = memory.session(client_id=CLIENT)
-print("\n📋 Session briefing:")
-print(f"  {brief}")
-
-# ── Reasoning ───────────────────────────────────────────────
-answer = memory.reason(
-    question="Should we prioritize mobile or web dashboard first?",
-    context="The user is a solo founder with limited engineering bandwidth.",
-    mode="fast",  # fast / deep / exhaustive
-)
-print(f"\n🧠 Reasoning result (confidence: {answer.get('confidence', '?')})")
-print(f"  {str(answer.get('answer', 'No answer returned'))[:200]}")
+# 4. Re-check the record. Keep head_hash somewhere outside LogicMem.
+check = AuditChain(memory).verify()
+print("Chain valid:", check["chain_valid"], "| head:", check["head_hash"])
 ```
 
-## Step 4 — Run it
+Run it:
 
 ```bash
 python quickstart.py
 ```
 
-You should see the two ✅ lines, then the memories found, a session briefing and a reasoning answer. The exact text, counts and confidence numbers depend on your data and the server.
+You should see the stored entry ID, the note you just saved, the share from `researcher`, and `Chain valid: True`. Search results depend on what is already in your workspace.
 
-## Step 5 — Connect via MCP
+## 3. Clean up (optional)
 
-**Hosted server (recommended).** In your MCP client's settings, add a streamable-HTTP server with URL `https://mcp.logicmem.io/mcp` and header `Authorization: Bearer lm_your_api_key`.
+Test notes can be removed with the `logicframe_data_delete_request` MCP tool, passing the `entry_id` values. The audit record keeps the fact that a delete happened.
 
-**Local stdio server.** For clients that launch a command (Claude Desktop, Cursor, etc.):
+## Next
 
-```json
-{
-  "mcpServers": {
-    "logicmem": {
-      "command": "logicmem-server",
-      "env": { "LOGICMEM_API_KEY": "lm_your_api_key" }
-    }
-  }
-}
-```
-
-If the client cannot find `logicmem-server`, use the full path from `which logicmem-server`, or `"command": "python3", "args": ["-m", "logicmem.cli"]` with the same `env`.
-
-## What's next?
-
-- **[MCP-PROTOCOL.md](MCP-PROTOCOL.md)** — Hosted MCP server reference
-- **[A2A-PROTOCOL.md](A2A-PROTOCOL.md)** — Agent-to-agent memory sharing guide
-- **[EXAMPLES.md](EXAMPLES.md)** — More examples (voice, multi-agent, audit, etc.)
-- **[SECURITY.md](SECURITY.md)** — Security model and best practices
+- [MCP reference](MCP-PROTOCOL.md)
+- [Agent-to-agent sharing](A2A-PROTOCOL.md)
+- [Security](SECURITY.md)
+- [Examples](EXAMPLES.md)
