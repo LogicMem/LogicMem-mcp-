@@ -1,76 +1,43 @@
-# Security Model
+# Security model
 
-> **How LogicMem handles your agent memory data, and what this repo can and cannot tell you.**
+Plain facts about what LogicMem protects and what it doesn't. Where a fact comes from a dated check, the date is given.
 
-This repo contains the client SDK and a local MCP bridge. The LogicMem server runs in LogicMem's cloud and is not in this repo, so server-side details (storage encryption, key management, hosting) are not documented or verifiable here. Ask [security@logicmem.io](mailto:security@logicmem.io) if you need them for a review.
+## Access
 
----
+- Every request needs an API key (`Authorization: Bearer lm_...`), on REST and on MCP, including MCP `initialize` and `tools/list`.
+- A key belongs to one workspace. It reads and writes only that workspace. Sending another workspace's `client_id` is refused.
+- You can see, rotate and revoke your key on your dashboard at [logicmem.io/dashboard](https://logicmem.io/dashboard).
+- Requests over the rate limit get HTTP 429.
 
 ## In transit
 
-- The SDK and the local MCP server talk to `https://api.logicmem.io`; MCP clients talk to `https://mcp.logicmem.io/mcp`. Both are HTTPS only.
-- As of October 2026 both endpoints negotiate TLS 1.3 with a modern client.
-- The SDK uses `requests`, which validates server certificates by default.
+HTTPS only. The hosted endpoints negotiate TLS 1.3 (checked Dec 4, 2026).
 
----
+## At rest
 
-## Authentication
+From a read of the memory service source on Nov 9, 2026: new memory text is encrypted with Fernet (AES-128-CBC with HMAC) before it is stored. The server holds the key. This is not end-to-end encryption and not a separate key per workspace.
 
-```
-Authorization: Bearer lm_your_api_key
-```
+## The audit record
 
-- Keys start with `lm_` and are issued to pilot teams ([logicmem.io/design-partner](https://logicmem.io/design-partner/)).
-- Send the key in the `Authorization` header. The SDK and `logicmem-server` never put it in the URL.
-- On the hosted MCP server, `initialize` and `tools/list` are public; `tools/call` requires a key and returns HTTP 401 without one.
+- Calls made through LogicMem (memory writes, recalls, shares, supersedes, recorded actions, deletes) are added to a hash-chained record for your workspace. Each entry includes the SHA-256 hash of the entry before it.
+- `logicframe_audit_verify` (or `AuditChain(client).verify()`) asks the server to re-check every link.
+- For a check that doesn't rely on our server, save a receipt, export the chain and run [verify/logicmem_verify.py](../verify/README.md) on your own machine.
 
----
+What it can't do:
 
-## Tenant scoping
+- A receipt is a hash, not a signature yet. Only receipts you saved before a change can catch it, and only for entries up to that receipt's head.
+- It can't show an event that was never written to LogicMem, or prove a note was true.
+- Deleting a memory removes it from live storage and leaves a TOMBSTONE row with no text. Copies can remain in server backups for a while. The full list is in [verify/README.md](../verify/README.md).
 
-Memory calls take a `client_id`, which the server uses to group memories by tenant. Use a different `client_id` per tenant:
+LogicMem is a building block for your own record keeping, for example under [EU AI Act Article 12](https://logicmem.io/eu-ai-act-article-12/). It is not a compliance certificate, and nothing here is legal advice.
 
-```python
-memory.log(text="...", client_id="tenant-a")
-memory.log(text="...", client_id="tenant-b")
-```
+## Good practice
 
----
+1. Keep keys in environment variables or a secrets manager, never in code or git.
+2. Use a separate key per environment, and revoke a key you think leaked from your dashboard.
+3. Give each agent a stable `agent_id` so the record shows who did what.
+4. Save audit receipts somewhere other than LogicMem.
 
-## Audit trail
+## Reporting a vulnerability
 
-Key memory operations made through the API and MCP connector (for example log, recall and correct) are logged to a **tamper-evident, hash-linked chain**. Not every endpoint writes an audit entry yet:
-
-```
-Genesis entry
-     │
-     ▼
-Entry 1 (prev_hash + operation → hash)
-     │
-     ▼
-Entry 2 (prev_hash + operation → hash)
-```
-
-Because each entry includes the previous entry's hash, a modified, deleted or reordered past entry breaks the chain from that point, and that shows up when you re-check it with `AuditChain.verify()` (SDK) or the `logicframe_audit_verify` MCP tool. Tamper-evident means changes are detectable, not that they are impossible. Chain verification alone does not detect removal of the most recent entries.
-
----
-
-## Regulatory record-keeping
-
-LogicMem is designed to support record-keeping such as [EU AI Act Article 12](https://logicmem.io/eu-ai-act-article-12/). It is a building block for your records, not a compliance certificate. Nothing here is legal advice.
-
----
-
-## Reporting security issues
-
-Found a security issue? Email **security@logicmem.io** with details. Please do not open a public issue.
-
----
-
-## Best practices
-
-1. **Never log or commit API keys**; use environment variables or a secrets manager
-2. **Rotate keys periodically**; ask support@logicmem.io for a new key
-3. **Use separate keys per agent** where you can
-4. **Add client-side rate limiting** to avoid HTTP 429s
-5. **Verify the audit chain** regularly for high-stakes workloads
+See [SECURITY.md](../SECURITY.md) at the top of this repo.

@@ -1,0 +1,85 @@
+{
+ "algorithm": "sha256",
+ "canonicalization": "json sort_keys compact ensure_ascii=false",
+ "chain_version": 1,
+ "client_id": "acme_demo",
+ "complete": true,
+ "entries": [
+  {
+   "agent_id": "agent-writer",
+   "details": "{\"dv\":1,\"payload\":\"omitted\",\"reason\":\"\",\"refs\":{\"related\":[],\"superseded_by\":null,\"supersedes\":[]}}",
+   "entry_id": "6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5e01",
+   "hash": "b6646587fddfcc53124c6e31ed96da0a64489bd6b81d1287d3faf7e16a8ce938",
+   "operation": "LOG",
+   "prev_hash": "764bf59f14d6449db4eebb375a0583feea56dd2913e582439061e85aac3408c1",
+   "seq": 1,
+   "timestamp": "2026-11-20T10:00:00+00:00"
+  },
+  {
+   "agent_id": "agent-writer",
+   "details": "{\"action\":\"tool_call\",\"details_len\":0,\"dv\":1,\"kind\":\"action\",\"outcome\":\"ok\",\"parent_event_id\":null,\"payload\":\"omitted\",\"run_id\":null,\"status\":\"success\",\"summary\":\"updated deal stage\",\"target\":\"deal-42\",\"tool_name\":\"crm.update\",\"trace_id\":\"t-1\"}",
+   "entry_id": "6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5ea1",
+   "hash": "8df4d24ff14d100a353aa11eda6efa26b515bcd44bc2cb0a3ed7fb19b26fa2d5",
+   "operation": "ACTION",
+   "prev_hash": "b6646587fddfcc53124c6e31ed96da0a64489bd6b81d1287d3faf7e16a8ce938",
+   "seq": 2,
+   "timestamp": "2026-11-20T10:01:00+00:00"
+  },
+  {
+   "agent_id": "agent-reader",
+   "details": "{\"as_of\":null,\"dv\":1,\"entry_ids\":[\"6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5e01\"],\"kind\":\"recall\",\"offset\":0,\"payload\":\"omitted\",\"query_fp\":\"9999999999999999999999999999999999999999999999999999999999999999\",\"query_fp_alg\":\"hmac-sha256-v1\",\"query_len\":23,\"result_count\":1,\"run_id\":null,\"top_k\":5,\"trace_id\":null}",
+   "entry_id": null,
+   "hash": "3042486558bdad186b6693e373b23df36c63cdaf76cb8182a1386b1bfb0f678f",
+   "operation": "RECALL",
+   "prev_hash": "8df4d24ff14d100a353aa11eda6efa26b515bcd44bc2cb0a3ed7fb19b26fa2d5",
+   "seq": 3,
+   "timestamp": "2026-11-20T10:02:00+00:00"
+  },
+  {
+   "agent_id": "agent-writer",
+   "details": "{\"dv\":1,\"payload\":\"omitted\",\"reason\":\"\",\"refs\":{\"related\":[],\"superseded_by\":null,\"supersedes\":[]}}",
+   "entry_id": "6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5e02",
+   "hash": "8b140830dc7ad0b6086a4e0508107bb39db4bb186a7f0924646a9b7e90d1edb1",
+   "operation": "LOG",
+   "prev_hash": "3042486558bdad186b6693e373b23df36c63cdaf76cb8182a1386b1bfb0f678f",
+   "seq": 4,
+   "timestamp": "2026-11-20T10:03:00+00:00"
+  },
+  {
+   "agent_id": "agent-writer",
+   "details": "{\"dv\":1,\"payload\":\"omitted\",\"reason\":\"freeze date moved\",\"refs\":{\"related\":[],\"superseded_by\":\"6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5e02\",\"supersedes\":[]}}",
+   "entry_id": "6f1c3c1e-0b7a-4e0e-9d5e-1a2b3c4d5e01",
+   "hash": "ef467521dae43d89b817f27dea84f4938af0f74eb41f15d45d9969bfd7884e40",
+   "operation": "SUPERSEDE",
+   "prev_hash": "8b140830dc7ad0b6086a4e0508107bb39db4bb186a7f0924646a9b7e90d1edb1",
+   "seq": 5,
+   "timestamp": "2026-11-20T10:04:00+00:00"
+  }
+ ],
+ "export_version": 3,
+ "genesis": {
+  "anchor": "UNANCHORED",
+  "created_at": "2026-11-20T10:00:00+00:00",
+  "genesis_hash": "764bf59f14d6449db4eebb375a0583feea56dd2913e582439061e85aac3408c1"
+ },
+ "head_hash": "df7f9e6ad097f8bcea391bdb901c3ee3453c20efb74b56fbb2608eb3b33cf0be",
+ "head_seq": 6,
+ "limit": 100,
+ "next_offset": null,
+ "offset": 0,
+ "receipt": {
+  "algorithm": "sha256",
+  "chain_version": 1,
+  "client_id": "acme_demo",
+  "entry_count": 6,
+  "genesis_hash": "764bf59f14d6449db4eebb375a0583feea56dd2913e582439061e85aac3408c1",
+  "head_hash": "df7f9e6ad097f8bcea391bdb901c3ee3453c20efb74b56fbb2608eb3b33cf0be",
+  "head_seq": 6,
+  "issued_at": "2026-11-20T10:30:00+00:00",
+  "receipt_hash": "d305cd4784b33e0e2184c53bd1a4bcd33ec6fa3686a72ec4ab5b2c51b892be72",
+  "receipt_version": 1,
+  "signatures": [],
+  "signing": "none",
+  "type": "logicmem.tenant_chain.receipt"
+ }
+}

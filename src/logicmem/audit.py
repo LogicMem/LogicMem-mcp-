@@ -1,8 +1,16 @@
 """
-Audit Chain Tools
-=================
-Tamper-evident audit trail verification for LogicMem.
-Key memory operations are logged to a cryptographically linked hash chain.
+Audit chain
+===========
+
+Every write made through LogicMem is added to a hash-chained record for
+your workspace: each entry carries the hash of the one before it, so a
+changed or reordered entry breaks the chain when it is re-checked.
+
+A check tells you whether the entries LogicMem still holds were changed.
+It does not prove a note was true, and on its own it does not show that
+the newest entries were removed. Save the ``head_hash`` from a check
+somewhere outside LogicMem; a later check that no longer reaches that
+head shows entries were removed.
 """
 
 from __future__ import annotations
@@ -11,83 +19,40 @@ from typing import Any
 
 
 class AuditChain:
-    """
-    Tools for verifying the integrity of the LogicMem audit chain.
-
-    The audit chain is a tamper-evident, hash-linked ledger of memory
-    operations. Use these tools to check whether the audit chain has
-    been altered.
-    """
+    """Re-check your workspace's tamper-evident audit record."""
 
     def __init__(self, client: Any):
         self._client = client
 
     def verify(self) -> dict[str, Any]:
         """
-        Verify the integrity of the entire audit chain.
-
-        Asks the server to re-check the hash links in the audit chain, so
-        an edited, deleted or reordered entry shows up as a broken link.
+        Ask the server to re-check the hash links in your workspace's
+        audit record.
 
         Returns:
-            dict from the server describing whether the chain is intact.
-            Print it or read fields with ``.get()``; exact field names are
-            set by the server.
+            The server's answer, including ``chain_valid`` (True or False),
+            ``failed_at_entry`` (None when clean), ``audit_entries`` and
+            ``head_hash``.
         """
-        # /memory/audit/verify is a GET endpoint on the server.
-        return self._client._get("/memory/audit/verify", {})
+        return self._client._get("/memory/audit/verify")
 
-    def log_correction(
-        self,
-        original: str,
-        corrected: str,
-        reason: str = "",
-    ) -> dict[str, Any]:
+    def receipt(self) -> dict[str, Any]:
         """
-        Log a correction (what the agent got wrong and what is right).
+        Get a receipt for the current head of your audit record.
 
-        Corrections are stored on the server and queued for its DPO
-        training pipeline.
-
-        Args:
-            original: The incorrect statement or action.
-            corrected: The correct statement or action.
-            reason: Why the correction was made.
-
-        Returns:
-            dict from the server.
+        Save it somewhere that is not LogicMem (a file, a ticket, an email
+        to yourself). Later, ``verify/logicmem_verify.py`` in this repo can
+        check an export against it offline. Receipts are hashed, not
+        signed yet; see verify/README.md for what that means.
         """
-        payload = {
-            "original": original,
-            "corrected": corrected,
-            "reason": reason,
-        }
-        return self._client._post("/memory/correction/log", payload)
+        return self._client._get("/memory/audit/receipt")
 
-    def dpo_stats(self) -> dict[str, Any]:
+    def export(self, offset: int = 0, limit: int = 5000) -> dict[str, Any]:
         """
-        Get DPO training statistics.
+        Export one page of your audit record for offline checking.
 
-        Returns how many correction pairs are ready for training
-        and the health of the training pipeline.
+        If the response has a ``next_offset``, call again with that offset
+        and keep every page. Join pages with
+        ``python3 logicmem_verify.py join page1.json page2.json -o export.json``.
         """
-        return self._client._post("/memory/dpo/stats", {})
-
-    def run_dpo(self) -> dict[str, Any]:
-        """
-        Trigger a DPO training run.
-
-        Requires a minimum number of correction pairs (configurable on the
-        server). Returns a status dict indicating whether training started.
-        """
-        return self._client._post("/memory/dpo/run", {})
-
-    def health(self) -> dict[str, Any]:
-        """
-        Check the health of the audit chain subsystem.
-
-        Returns:
-            dict from the server.
-        """
-        # /memory/audit is a GET endpoint on the server.
-        return self._client._get("/memory/audit", {})
+        return self._client._get("/memory/audit/tenant/export", {"offset": offset, "limit": limit})
